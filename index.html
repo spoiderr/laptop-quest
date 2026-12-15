@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Laptop Quest</title>
+<meta name="claude:search" content="A mobile learning game that teaches a kid everything about using a laptop, from turning it on and typing to files, internet safety, Office, Scratch, HTML, Python, app building and beginner ethical hacking. Missions give XP, levels and badges, and every mission has a Stuck button that opens a YouTube video search. Bright sticker-style design with a friendly robot guide called Byte. Also known as a laptop learning app or computer skills quest.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: sticker-style quest map, one column, thick ink outlines and hard shadows, bottom tab bar. */
+:root{
+  --ink:#12304a; --sky:#d7f1ff; --paper:#ffffff; --sun:#ffd23f; --coral:#ff6f61; --mint:#4fe0a0; --grape:#8a5cf6;
+  --f-display:'Baloo 2','Trebuchet MS',system-ui,sans-serif;
+  --f-body:'Nunito','Segoe UI',system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background-color:var(--sky);background-image:radial-gradient(rgba(18,48,74,.13) 1.6px,transparent 1.6px);background-size:20px 20px;color:var(--ink);font-family:var(--f-body);font-weight:700;font-size:16px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--f-display);font-weight:800;line-height:1.1;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--grape);outline-offset:2px}
+.wrap{max-width:520px;margin:0 auto;padding:0 16px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<canvas id="confetti" aria-hidden="true"></canvas>
+
+<style>
+.top{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:3px solid var(--ink);padding:calc(10px + env(safe-area-inset-top)) 0 0}
+.top .wrap{display:flex;align-items:center;gap:12px}
+.mascot{width:48px;height:48px;flex:none}
+.who{flex:1;min-width:0}
+.hi{font-family:var(--f-display);font-weight:800;font-size:1.2rem;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lvl{font-size:.85rem;opacity:.8}
+.xpchip{background:var(--sun);border:3px solid var(--ink);border-radius:999px;padding:2px 12px;font-family:var(--f-display);font-weight:800;font-size:1rem;white-space:nowrap}
+.xpbar{height:14px;margin-top:10px;background:#e7eef3;border-top:3px solid var(--ink)}
+.xpbar span{display:block;height:100%;background:var(--mint);border-right:3px solid var(--ink);transition:width .5s}
+.xpbar span[style*="width:0%"]{border-right:0}
+main{padding:18px 0 calc(110px + env(safe-area-inset-bottom))}
+main .wrap{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--paper);border:3px solid var(--ink);border-radius:20px;box-shadow:4px 4px 0 var(--ink);padding:16px}
+.card.sun{background:var(--sun)}
+.card.mint{background:#b9f3d8}
+.card h2{font-size:1.5rem;margin-bottom:6px}
+.card p+p{margin-top:8px}
+.eyebrow{font-family:var(--f-display);font-weight:800;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 18px;background:var(--sun);border:3px solid var(--ink);border-radius:14px;box-shadow:3px 3px 0 var(--ink);font-family:var(--f-display);font-weight:800;font-size:1.05rem;text-decoration:none;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+.btn.yt{background:#ff7b72}
+.btn.go{background:var(--mint)}
+.btn.plain{background:var(--paper)}
+.btn[aria-pressed="true"]{background:var(--coral)}
+.btn.small{min-height:40px;padding:4px 12px;font-size:.95rem}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.sect{font-size:1.25rem;margin-top:4px}
+
+.world{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--paper);border:3px solid var(--ink);border-radius:20px;box-shadow:4px 4px 0 var(--ink);padding:12px 14px;transition:transform .08s,box-shadow .08s}
+.world:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--ink)}
+.sticker{flex:none;width:58px;height:58px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-size:1.8rem;position:relative}
+.sticker b{position:absolute;right:-6px;top:-8px;background:var(--ink);color:#fff;font-family:var(--f-display);font-size:.75rem;border-radius:999px;min-width:22px;height:22px;display:grid;place-items:center;padding:0 5px}
+.winfo{flex:1;min-width:0}
+.wtitle{font-family:var(--f-display);font-weight:800;font-size:1.15rem;line-height:1.1}
+.wmeta{font-size:.85rem;margin-top:2px}
+.bar{height:10px;margin-top:6px;background:#e7eef3;border:2px solid var(--ink);border-radius:999px;overflow:hidden}
+.bar span{display:block;height:100%;background:var(--ink)}
+.chev{font-family:var(--f-display);font-size:1.6rem}
+
+.back{align-self:flex-start}
+.whero{display:flex;gap:14px;align-items:center}
+.whero .sticker{width:68px;height:68px;font-size:2.1rem}
+.mission{background:var(--paper);border:3px solid var(--ink);border-radius:18px;box-shadow:3px 3px 0 var(--ink);overflow:hidden}
+.mhead{display:flex;align-items:center;gap:12px;padding:10px 12px}
+.check{flex:none;width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:var(--paper);display:grid;place-items:center;font-size:1.4rem;line-height:1}
+.mission.done .check{background:var(--mint)}
+.mission.done .check::after{content:"✓"}
+.mtitle{flex:1;min-width:0;text-align:left;background:none;border:0;padding:6px 0;font-family:var(--f-display);font-weight:800;font-size:1.1rem;line-height:1.15}
+.mission.done .mtitle{opacity:.6;text-decoration:line-through;text-decoration-thickness:2px}
+.xp{font-family:var(--f-display);font-size:.85rem;background:var(--sun);border:2px solid var(--ink);border-radius:999px;padding:0 8px;white-space:nowrap}
+.mbody{display:none;padding:0 14px 14px 68px}
+.mission.open .mbody{display:block}
+.mission.open{background:#fffbe6}
+
+.field{width:100%;min-height:52px;border:3px solid var(--ink);border-radius:14px;padding:8px 14px;font:inherit;font-weight:800;font-size:1.1rem;background:var(--paper);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;min-height:42px;padding:4px 14px;background:var(--paper);border:3px solid var(--ink);border-radius:999px;text-decoration:none;font-weight:800;font-size:.95rem;box-shadow:2px 2px 0 var(--ink)}
+.seg{display:flex;gap:8px;margin-top:8px}
+.seg button{flex:1;min-height:44px;border:3px solid var(--ink);border-radius:12px;background:var(--paper);font-family:var(--f-display);font-weight:800}
+.seg button[aria-pressed="true"]{background:var(--sun)}
+
+.badges{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.badge{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:.8rem;line-height:1.15}
+.badge .sticker{width:64px;height:64px}
+.badge.locked .sticker{background:#e7eef3!important;filter:grayscale(1);opacity:.55}
+.badge.locked{opacity:.8}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center}
+.stat b{display:block;font-family:var(--f-display);font-size:1.7rem;line-height:1}
+.stat span{font-size:.8rem}
+.mile{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:2px dashed rgba(18,48,74,.3)}
+.mile:first-of-type{border-top:0}
+.mile i{font-style:normal;width:30px;height:30px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;background:#e7eef3;flex:none}
+.mile.got i{background:var(--mint)}
+
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--paper);border-top:3px solid var(--ink);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+nav.tabs .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+nav.tabs button{min-height:54px;font-size:.85rem;border:3px solid transparent;border-radius:14px;background:none;font-family:var(--f-display);font-weight:800;font-size:.95rem;line-height:1.1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav.tabs button span{font-size:1.3rem}
+nav.tabs button[aria-current="page"]{background:var(--sun);border-color:var(--ink);box-shadow:2px 2px 0 var(--ink)}
+
+.opts{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.opt{width:100%;text-align:left;min-height:48px;padding:8px 14px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);font-weight:800;font-size:1rem}
+.opt[aria-pressed="true"]{background:var(--sun)}
+.opt.right{background:var(--mint)}
+.opt.wrong{background:#ff9d93}
+.qn{font-family:var(--f-display);font-weight:800;font-size:1.15rem;line-height:1.2}
+.ticket{border:3px dashed var(--ink);border-radius:16px;padding:12px;background:#fffbe6;margin-top:10px}
+.big{font-family:var(--f-display);font-weight:800;font-size:3rem;line-height:1}
+.welcome{min-height:100vh;display:flex;align-items:center;padding:calc(24px + env(safe-area-inset-top)) 0 24px}
+.welcome .card{text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.welcome .mascot{width:120px;height:120px}
+.welcome h1{font-size:2.3rem}
+.hint{color:#b3261e;font-size:.9rem;min-height:1.3em}
+.blink{transform-origin:center;transform-box:fill-box;animation:blink 4.5s infinite}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.wave{animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-4px)}}
+
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,20px);z-index:60;background:var(--ink);color:#fff;border-radius:999px;padding:10px 20px;font-family:var(--f-display);font-weight:800;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+</style>
+
+<script>
+/* ---------- content ---------- */
+const PALETTE=['#5ac8fa','#ffd23f','#4fe0a0','#ff9bb0','#b794f6','#ffa94d','#6ee7d8','#c6e84a','#ff8a80','#8fb8ff','#f9a8d4','#fcd34d','#86efac','#fdba74'];
+const TITLES=['Laptop Newbie','Button Pusher','Mouse Tamer','Keyboard Ninja','File Finder','Web Surfer','Safety Star','Doc Designer','Pixel Painter','Code Cadet','Web Wizard','Python Charmer','App Maker','Cyber Detective','Laptop Master'];
+const XP_PER=10, XP_LEVEL=60;
+const LANGS={en:{label:'English',sfx:''},hi:{label:'Hindi',sfx:' in Hindi'},ur:{label:'Urdu',sfx:' in Urdu'}};
+
+const WORLDS=[
+{id:'laptop',icon:'💻',title:'Meet Your Laptop',blurb:'Say hello to your laptop and learn what every part does.',m:[
+ ['Find the 5 main parts','Point to the screen, keyboard, touchpad, charging port and power button. Say each name out loud.','parts of a laptop for kids'],
+ ['Turn it on and shut it down','Press the power button and wait for the desktop. To finish, use Start > Power > Shut down. Do not slam the lid or hold the button.','how to turn on and shut down a laptop for beginners'],
+ ['Master the touchpad','Practice moving, left click, right click, and scrolling with two fingers. Open and close 3 windows.','how to use laptop touchpad gestures windows'],
+ ['Charge it like a pro','Plug in the charger the right way. Learn what the battery icon shows and when to charge.','laptop battery care tips for beginners'],
+ ['Connect to Wi-Fi','Click the Wi-Fi icon at the bottom right, pick your home network, and type the password with a grown-up.','how to connect laptop to wifi windows'],
+ ['Change volume and brightness','Find the keys or quick settings that make it louder, quieter, brighter and dimmer.','adjust volume and brightness windows laptop']]},
+{id:'typing',icon:'⌨️',title:'Typing Town',blurb:'Fast fingers make everything easier.',m:[
+ ['Find the home row','Rest your fingers on A S D F and J K L ;. Feel the little bumps on F and J.','touch typing home row for kids'],
+ ['Use Shift, Enter and Backspace','Type your full name with capital letters, press Enter for a new line, and fix mistakes with Backspace.','keyboard keys explained for beginners'],
+ ['Learn 3 magic shortcuts','Ctrl + C copies, Ctrl + V pastes, Ctrl + Z undoes. Try all three in Notepad.','ctrl c ctrl v ctrl z shortcuts for beginners'],
+ ['Practice for 10 minutes','Open typing.com with a grown-up and finish one lesson. A little every day beats a lot once.','typing.com touch typing lesson'],
+ ['Reach 20 words per minute','Take a typing test and beat your own score. Accuracy first, speed second.','how to type faster tips'],
+ ['Type a story','Write 5 sentences about your best day without looking at the keys.','how to type without looking at the keyboard']]},
+{id:'files',icon:'🗂️',title:'Files and Folders Forest',blurb:'Learn where everything lives so nothing gets lost.',m:[
+ ['Meet File Explorer','Open File Explorer (the yellow folder). Find Documents, Downloads and Pictures.','what is file explorer windows for beginners'],
+ ['Make a folder with your name','Right-click an empty space, choose New > Folder, and type your name.','how to create a new folder windows'],
+ ['Save your first file','Write a sentence in Notepad, press Ctrl + S, name it, and save it inside your folder.','how to save a file windows beginners'],
+ ['Copy, move and rename','Make a copy of your file, move it to another folder, then give it a new name.','copy move rename files windows'],
+ ['Use the Recycle Bin','Delete a practice file, then bring it back from the Recycle Bin.','restore deleted files from recycle bin windows'],
+ ['Decorate your desktop','Pick a wallpaper you love and tidy up the icons.','change desktop wallpaper windows']]},
+{id:'web',icon:'🌐',title:'Internet Island',blurb:'Explore the web like a smart detective.',m:[
+ ['Open a browser','Browsers like Chrome or Edge are your window to the internet. Open one and find the address bar.','what is a web browser for kids'],
+ ['Search like a detective','Use short keywords. Find out how tall a giraffe is and check two different websites.','how to search google effectively for kids'],
+ ['Use tabs and bookmarks','Open 3 tabs, switch between them with Ctrl + Tab, and bookmark your favorite site.','browser tabs and bookmarks tutorial'],
+ ['Check if a site is trustworthy','Look for the lock icon, a clear website name, and facts that match other sites.','how to tell if a website is trustworthy for kids'],
+ ['Download something safely','With a grown-up, download a free picture or PDF and find it in Downloads. Never download from pop-up ads.','how to download files safely'],
+ ['Learn something new','Pick any topic you are curious about, then teach it to someone at home in 2 minutes.','how to learn anything online for kids']]},
+{id:'safety',icon:'🛡️',title:'Safety Shield',blurb:'Protect yourself and your laptop online.',m:[
+ ['Build a strong password','Mix 3 random words, a number and a symbol, like Purple!Tiger7Moon. Never use your name or birthday.','how to make a strong password for kids'],
+ ['Keep secrets secret','Never share your address, school, phone number or passwords online. Ask a grown-up first.','internet safety for kids personal information'],
+ ['Spot a scam message','Scams say you won a prize or must click now. Learn 3 warning signs and show a grown-up.','what is phishing explained for kids'],
+ ['Update your laptop','Ask a grown-up to open Settings > Windows Update. Updates fix security holes.','why update windows security explained'],
+ ['Turn on two-step login','With a grown-up, turn on 2-step verification for an account. It works like a second lock.','what is two step verification explained simply'],
+ ['Play Interland','Play Google\'s free Interland game to practice being safe, kind and smart online.','Google Be Internet Awesome Interland']]},
+{id:'office',icon:'📝',title:'Office Studio',blurb:'Write, present and design like a pro.',m:[
+ ['Write in Word or Google Docs','Type a short story, then make the title big, bold and colorful.','microsoft word basics for kids'],
+ ['Add a picture','Insert a picture into your document and resize it with the corner handles.','insert picture in word beginners'],
+ ['Make 3 slides','Open PowerPoint or Google Slides and make 3 slides about your favorite animal.','powerpoint for beginners kids'],
+ ['Add themes and transitions','Pick a theme, put a picture on every slide and try one gentle transition.','powerpoint transitions and themes beginners'],
+ ['Draw in Paint','Open Paint and draw your dream house using shapes, fill and brushes.','how to use microsoft paint beginners'],
+ ['Design a poster in Canva','Make a birthday poster for someone you love. Ask a grown-up to help you sign up.','canva tutorial for beginners poster']]},
+{id:'create',icon:'🎬',title:'Creator Lab',blurb:'Make photos, videos and digital art.',m:[
+ ['Take a screenshot','Press Windows + Shift + S to capture your screen, then paste it into a document.','how to take a screenshot on windows'],
+ ['Edit a photo','Crop a photo, make it brighter and add a filter in the Photos app.','edit photos windows photos app'],
+ ['Record your screen','Use the Snipping Tool or Windows + G to record a short clip of you using the laptop.','how to screen record on windows 11'],
+ ['Make a 30-second video','Use Clipchamp to join 3 clips, add music and a title.','clipchamp tutorial for beginners'],
+ ['Make digital art','Draw a character with a free tool like Krita or Paint.','digital art for beginners krita'],
+ ['Create a mini movie','Tell the story of your day with a title, music and credits.','how to edit a short video for kids']]},
+{id:'scratch',icon:'🧩',title:'Code Kingdom',blurb:'Your first steps into coding with Scratch.',m:[
+ ['What is coding?','Coding means giving a computer step-by-step instructions. Write the steps to make a sandwich, then act them out.','what is coding for kids'],
+ ['Open Scratch','Go to scratch.mit.edu, click Create, and make the cat move when you click it.','scratch tutorial for beginners'],
+ ['Use loops','Make the cat dance using the repeat block.','scratch repeat loop tutorial'],
+ ['Make decisions','Use if and else blocks so the cat says something different when it touches a color.','scratch if else tutorial'],
+ ['Build a catch game','Make a game where you catch falling stars and keep score.','scratch catch game tutorial'],
+ ['Add sound and a story','Add music, a backdrop and two characters who talk to each other.','scratch animation story tutorial']]},
+{id:'html',icon:'🌍',title:'Web Wizard',blurb:'Build your own website with HTML, CSS and JavaScript.',m:[
+ ['How websites work','A website is a set of files on another computer. Your browser asks for them and shows them. Draw the journey.','how websites work for kids'],
+ ['Install VS Code','With a grown-up, install Visual Studio Code, a free tool for writing code.','install vs code windows beginners'],
+ ['Write your first HTML page','Make a file called index.html with a heading and a paragraph about you. Open it in your browser.','html for beginners first web page'],
+ ['Add colors with CSS','Style your page with a background color, big text and a cool font.','css basics for beginners'],
+ ['Add images and links','Put your favorite picture on the page and link to another website.','html images and links tutorial'],
+ ['Add a magic button','Use JavaScript so a button changes the page color when you click it.','javascript button click change color beginners'],
+ ['Finish All About Me','Build a 3-page site: Home, My Hobbies and Contact. Show your family.','build a simple website html css for beginners']]},
+{id:'python',icon:'🐍',title:'Python Jungle',blurb:'Write real programs that think and play.',m:[
+ ['Install Python','With a grown-up, download Python from python.org and check that it runs.','how to install python on windows'],
+ ['Say hello','Write print("Hello, my name is ...") and run it.','python hello world for beginners'],
+ ['Ask a question','Use input() to ask for a name, then print a greeting.','python input and variables beginners'],
+ ['Make decisions','Use if to check whether a number is big or small.','python if statements beginners'],
+ ['Repeat with loops','Print your favorite times table with a for loop.','python for loop beginners'],
+ ['Draw with Turtle','Use Python\'s turtle to draw a star and a colorful spiral.','python turtle for kids'],
+ ['Number guessing game','Make a game where the computer picks a number and you try to guess it.','python number guessing game for beginners']]},
+{id:'apps',icon:'📱',title:'App Builder',blurb:'Design and build apps for phones.',m:[
+ ['What is an app?','Apps are programs with screens and buttons. List 5 apps you use and what each one does.','what is a mobile app for kids'],
+ ['Open MIT App Inventor','Go to appinventor.mit.edu and learn the Designer and Blocks screens.','MIT App Inventor tutorial for beginners'],
+ ['Make a button talk','Build an app where a button plays a sound or shows a message.','app inventor button sound tutorial'],
+ ['Build a quiz app','Make a 3-question quiz app that keeps score.','app inventor quiz app tutorial'],
+ ['Test on your phone','With a grown-up, use the MIT AI2 Companion app to run your app on a phone.','app inventor companion test on phone'],
+ ['Design a screen on paper','Sketch your dream app first: screens, buttons and colors.','app design basics for kids'],
+ ['Peek at pro app coding','Watch how professionals build apps with Flutter. You do not need to understand everything yet.','flutter for beginners first app']]},
+{id:'hacker',icon:'🕵️',title:'Ethical Hacker Academy',blurb:'Learn how good hackers protect the internet.',note:'Ethical hackers are the good guys. They only test things they own or have clear permission to test. Trying to get into anyone else\'s accounts or devices is against the law. Always learn with a grown-up nearby.',m:[
+ ['What is ethical hacking?','Ethical hackers find weak spots before bad guys do, then help fix them. Explain it to someone at home.','what is ethical hacking explained simply'],
+ ['Learn the 4 golden rules','1. Ask permission. 2. Only your own stuff. 3. Never cause harm. 4. Report problems. Write them on a card.','ethical hacker code of conduct for beginners'],
+ ['How the internet works','Learn what an IP address, a router and a server are.','how does the internet work for kids'],
+ ['Why weak passwords fail','See why 123456 and names are easy to guess, and why long passphrases are strong.','why weak passwords are easy to crack explained'],
+ ['Be a phishing detective','With a grown-up, look at example scam emails online and circle the clues.','how to spot phishing emails examples'],
+ ['Try the terminal','Open Windows Terminal and use safe commands like dir, cd and echo.','command line basics for beginners windows'],
+ ['Meet Linux','Learn what Linux is and why security experts love it.','what is linux for beginners'],
+ ['Practice legally','With a grown-up, try beginner cyber games made for learning. Some sites need age 13 or older, so check first.','cybersecurity games for beginners kids']]},
+{id:'ai',icon:'🤖',title:'AI Buddy',blurb:'Use AI as a smart helper, not a shortcut.',m:[
+ ['What is AI?','AI is software that learns patterns from lots of examples. Name 3 places you have seen it.','what is artificial intelligence for kids'],
+ ['Ask a great question','Ask an AI helper to explain something simply, then check the answer on another website.','how to use an ai chatbot to learn'],
+ ['AI helps, you think','Use AI to understand homework, never to copy it. Explain the answer back in your own words.','how to use ai for studying responsibly'],
+ ['Catch an AI mistake','AI can be wrong. Find one mistake in an answer and fix it.','ai mistakes hallucinations explained for kids']]},
+{id:'boss',icon:'🏆',title:'The Master Project',blurb:'Put it all together and make something yours.',m:[
+ ['Plan your project','Choose to make a website, a game or an app. Write the plan on paper.','how to plan a coding project for beginners'],
+ ['Build it','Work on it for a week. Whenever you are stuck, tap the video button.','how to debug code for beginners'],
+ ['Show your family','Present your creation and tell everyone what you learned.','how to present a project confidently for kids'],
+ ['Teach someone','Teach one person how to do something on a laptop. Teaching proves you are a master.','how to teach someone computer basics']]}
+];
+WORLDS.push(
+{id:'plug',icon:'🔌',title:'Plug and Play',blurb:'Connect pen drives, printers, Bluetooth and headphones.',m:[
+ ['Know your ports','Find the USB-A, USB-C, HDMI and headphone ports on your laptop. Match each port to the cable that fits.','laptop ports explained usb c hdmi for beginners'],
+ ['Use a pen drive','With a grown-up, plug in a pen drive, copy a file onto it, then eject it safely before pulling it out.','how to use a usb flash drive and safely eject windows'],
+ ['Connect Bluetooth','Turn on Bluetooth, put your headphones or speaker in pairing mode and connect them. Play a sound to test.','how to connect bluetooth headphones to laptop'],
+ ['Choose where sound comes out','Plug in wired headphones or connect Bluetooth, then pick the right speaker in the sound settings.','change sound output device windows'],
+ ['Print a page','With a grown-up, connect to a printer and print one page with Ctrl + P. Try choosing the number of copies.','how to print from a laptop windows'],
+ ['Set up a mouse','Plug in a mouse and see how the laptop reacts. Change the pointer speed until it feels right.','how to change mouse speed windows']]},
+{id:'fix',icon:'🛠️',title:'Fix-It Workshop',blurb:'Peek inside your laptop and fix common problems.',m:[
+ ['Meet the brain: CPU','The CPU is your laptop\'s brain. Find the name of your processor in Settings > System > About.','what is a cpu explained for kids'],
+ ['Meet memory and storage','RAM is the desk where the laptop works right now. Storage is the cupboard where things are kept. Find how much of each you have.','ram vs storage explained for kids'],
+ ['Sleep, restart or shut down?','Restarting fixes many problems. Learn the difference between Sleep, Restart and Shut down.','sleep restart shut down difference explained'],
+ ['Close a frozen app','Open Task Manager with Ctrl + Shift + Esc, pick the frozen app and press End task.','how to close a frozen program task manager'],
+ ['Check your storage space','Find out how much space is left and what uses the most.','how to check storage space windows'],
+ ['Free up space','With a grown-up, remove files you no longer need and empty the bin. Never delete things you do not recognize.','how to free up disk space windows beginners'],
+ ['Fix a slow laptop','Close extra tabs and apps, restart, and check for updates.','how to make a slow laptop faster beginners'],
+ ['Use the fix checklist','Is it plugged in? Turned on? Muted? Connected? Restarted? Practice the checklist on a pretend problem.','laptop troubleshooting basics for beginners']]},
+{id:'email',icon:'☁️',title:'Email and Cloud',blurb:'Send messages and keep your files safe online.',m:[
+ ['What is email?','Email is a letter sent over the internet. Learn what an address, subject and attachment are.','what is email for kids'],
+ ['Set up a safe email','With a grown-up, set up an email address for learning. Pick a sensible name and a strong password.','how to create a safe email account for kids'],
+ ['Send your first email','Write a friendly email with a clear subject to a grown-up and press Send.','how to write and send an email for beginners'],
+ ['Add an attachment','Send a picture or document as an attachment, and open one you receive.','how to attach a file to an email'],
+ ['Learn email manners','Use a clear subject, say hello and thank you, and never open attachments from strangers.','email etiquette for students'],
+ ['Meet Google Drive','With a grown-up, open Drive and upload a file. It is now saved online, even if the laptop breaks.','google drive tutorial for beginners'],
+ ['Share a file','Share a Google Doc with a family member so they can see your work.','how to share a google doc'],
+ ['Back up your work','Copy your most important folder to Drive or a pen drive every week. Backups save the day.','how to back up files beginners']]},
+{id:'sheets',icon:'📊',title:'Spreadsheet Studio',blurb:'Organize anything with Excel or Google Sheets.',m:[
+ ['Meet the grid','Rows, columns and cells: open Google Sheets or Excel and find cell A1.','spreadsheet basics for beginners'],
+ ['Make a list','Type a table of 5 friends with their favorite color and fruit. Make the heading row bold.','excel basics entering data'],
+ ['Add with SUM','Type 5 numbers and use =SUM to add them. Change a number and watch the total change.','excel sum formula for beginners'],
+ ['Try more formulas','Use =AVERAGE, =MAX and =MIN on your numbers.','excel average max min for beginners'],
+ ['Sort and filter','Sort your list from A to Z, then filter it to show only one color.','excel sort and filter for beginners'],
+ ['Make a chart','Turn a table of your marks or steps into a colorful bar chart.','how to make a chart in excel for beginners'],
+ ['Build a pocket money tracker','Track money in and out, with a total that updates by itself.','simple budget spreadsheet for beginners']]},
+{id:'pro',icon:'🚀',title:'Pro Coder Path',blurb:'Real tools that professional developers use.',m:[
+ ['Install Android Studio','With a grown-up, download Android Studio, the tool that builds real Android apps.','how to install android studio'],
+ ['Learn Kotlin basics','Kotlin is the main language for Android apps. Create a variable and print it.','kotlin for beginners'],
+ ['Run your first Android app','Create a Hello World app and run it in the emulator or on your phone.','android studio first app hello world'],
+ ['Add a button','Make a button that changes the text on screen when you tap it.','android studio button click kotlin beginners'],
+ ['Meet Git','Git is a save-game system for code. Learn commit, history and undo.','what is git for beginners'],
+ ['Put code on GitHub','With a grown-up, make a free GitHub account and upload your website project.','github for beginners upload a project'],
+ ['What is a database?','A database is a super organized spreadsheet that apps use. Plan a table of 5 books.','what is a database for kids'],
+ ['Write your first SQL','Use SELECT to ask a database a question on a free online SQL practice site.','sql select for beginners']]}
+);
+const ALT={
+ 'Turn it on and shut it down':{mac:'Press the power button and wait for the desktop. To finish, click the Apple menu and choose Shut Down.',chrome:'Press the power button and wait. To finish, click the clock at the bottom right, then the power button, and choose Shut down.'},
+ 'Connect to Wi-Fi':{mac:'Click the Wi-Fi icon at the top right, pick your home network, and type the password with a grown-up.',chrome:'Click the clock at the bottom right, open Wi-Fi, pick your network, and type the password with a grown-up.'},
+ 'Meet File Explorer':{mac:'Open Finder (the blue smiling face). Find Documents, Downloads and Pictures.',chrome:'Open the Files app. Find My files, Downloads and Google Drive.'},
+ 'Make a folder with your name':{mac:'Right-click an empty space in Finder, choose New Folder, and type your name.',chrome:'In the Files app, right-click an empty space, choose New folder, and type your name.'},
+ 'Save your first file':{mac:'Write a sentence in TextEdit, press Command + S, name it, and save it inside your folder.',chrome:'Write a sentence in a Google Doc or Text app, name it, and save it inside your folder.'},
+ 'Use the Recycle Bin':{mac:'Delete a practice file, then open the Trash in the Dock and drag it back out.',chrome:'Delete a practice file, then open Trash in the Files app and restore it.'},
+ 'Learn 3 magic shortcuts':{mac:'Command + C copies, Command + V pastes, Command + Z undoes. Try all three in TextEdit.',chrome:'Ctrl + C copies, Ctrl + V pastes, Ctrl + Z undoes. Try all three in a document.'},
+ 'Update your laptop':{mac:'Ask a grown-up to open System Settings > General > Software Update. Updates fix security holes.',chrome:'Ask a grown-up to open Settings > About ChromeOS > Check for updates. Updates fix security holes.'},
+ 'Draw in Paint':{mac:'Open a free drawing app such as Krita and draw your dream house with shapes, fill and brushes.',chrome:'Open Google Drawings and draw your dream house with shapes and colors.'},
+ 'Take a screenshot':{mac:'Press Command + Shift + 4 to capture part of your screen, then open the picture.',chrome:'Press Ctrl + Shift + Show windows key to capture your screen, then open the picture.'},
+ 'Record your screen':{mac:'Press Command + Shift + 5 and choose Record Screen to film a short clip.',chrome:'Open quick settings, choose Screen capture, then Record screen.'},
+ 'Make a 30-second video':{mac:'Use iMovie to join 3 clips, add music and a title.',chrome:'Use a free online video editor in your browser to join 3 clips and add music.'},
+ 'Try the terminal':{mac:'Open Terminal and use safe commands like ls, cd and echo.',chrome:'Ask a grown-up to turn on Linux in Settings, or practice on a free online terminal.'},
+ 'Use a pen drive':{mac:'Plug in a pen drive, copy a file onto it, then click the eject icon in Finder before pulling it out.',chrome:'Plug in a pen drive, copy a file in the Files app, then click the eject icon before pulling it out.'},
+ 'Connect Bluetooth':{mac:'Open System Settings > Bluetooth, put your headphones in pairing mode and click Connect.',chrome:'Click the clock at the bottom right, open Bluetooth, and pair your headphones.'},
+ 'Print a page':{mac:'With a grown-up, connect to a printer and print one page with Command + P.',chrome:'With a grown-up, connect to a printer and print one page with Ctrl + P.'},
+ 'Meet the brain: CPU':{mac:'The CPU is your laptop\'s brain. Click the Apple menu > About This Mac to see yours.',chrome:'The CPU is your laptop\'s brain. Open Settings > About ChromeOS to see details about your device.'},
+ 'Close a frozen app':{mac:'Press Command + Option + Esc to open Force Quit, pick the frozen app and press Force Quit.',chrome:'Press Search + Esc to open Task Manager, pick the frozen app and press End process.'},
+ 'Check your storage space':{mac:'Open the Apple menu > System Settings > General > Storage.',chrome:'Open the Files app and look at the storage bar, or go to Settings > Device > Storage management.'},
+ 'Sleep, restart or shut down?':{mac:'Click the Apple menu to see Sleep, Restart and Shut Down. Restarting fixes many problems.',chrome:'Click the clock at the bottom right to find Sleep and Shut down. Restarting fixes many problems.'}
+};
+const ORDER=['laptop','typing','files','plug','fix','web','email','safety','office','sheets','create','scratch','html','python','apps','pro','hacker','ai','boss'];
+WORLDS.sort((a,b)=>ORDER.indexOf(a.id)-ORDER.indexOf(b.id));
+WORLDS.forEach((w,wi)=>{w.color=PALETTE[wi%PALETTE.length];w.m=w.m.map((x,i)=>({id:w.id+'-'+i,t:x[0],d:x[1],q:x[2],alt:ALT[x[0]]||null}));});
+
+const FIXES=[
+ ['Laptop will not turn on','laptop not turning on fix'],
+ ['No Wi-Fi','laptop wifi not connecting fix'],
+ ['No sound','laptop no sound fix windows'],
+ ['Screen too dark','increase brightness laptop windows'],
+ ['Touchpad stopped working','laptop touchpad not working fix'],
+ ['Laptop is slow','make laptop faster windows beginners'],
+ ['I lost my file','find lost file windows'],
+ ['Screen is upside down','screen rotated upside down fix windows'],
+ ['I closed a tab by mistake','reopen closed browser tab shortcut'],
+ ['An app is frozen','close frozen program task manager'],
+ ['Bluetooth will not connect','bluetooth not connecting laptop fix'],
+ ['Printer is not working','printer not printing fix']
+];
+
+/* ---------- state ---------- */
+const KEY='laptopquest.v1';
+let S={name:'',done:{},lang:'en',bday:false,os:'win',tests:{},bonus:0,spent:0,bought:{}};
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o&&typeof o==='object')S=Object.assign(S,o);}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+let view='home',curW=0,openId=null,resetArm=false,stuckQ='';
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const allM=()=>WORLDS.flatMap(w=>w.m);
+const total=()=>allM().length;
+const doneN=()=>allM().filter(m=>S.done[m.id]).length;
+const wDone=w=>w.m.filter(m=>S.done[m.id]).length;
+const lvlXp=()=>doneN()*XP_PER;
+const xp=()=>lvlXp()+(S.bonus||0);
+const bal=()=>xp()-(S.spent||0);
+const TEST_PASS=3,TEST_BONUS=20,TEACHER='Adnan';
+const SHOP=[
+ {id:'ps1',icon:'🖼️',title:'Photoshop Class 1: Photo Basics',cost:300,desc:'Learn layers, cropping and fixing colors. Taught by '+TEACHER+' using Photopea, a free tool that works like Photoshop.',q:'photopea tutorial for beginners layers crop'},
+ {id:'ps2',icon:'🎨',title:'Photoshop Class 2: Make a Poster',cost:400,desc:'Design a poster with text, shapes and effects. Taught by '+TEACHER+'.',q:'photopea poster design tutorial beginners'},
+ {id:'ps3',icon:'✨',title:'Photoshop Class 3: Magic Edits',cost:500,desc:'Remove backgrounds, blend pictures and make a collage. Taught by '+TEACHER+'.',q:'photopea remove background collage tutorial'}
+];
+const xpl=()=>Math.max(total()*XP_PER/(TITLES.length-1),1);
+const lvlIdx=x=>Math.min(Math.floor(x/xpl()),TITLES.length-1);
+const OSN={win:'windows',mac:'mac',chrome:'chromebook'};
+const OSL={win:'Windows',mac:'Mac',chrome:'Chromebook'};
+const OSQ=['laptop','files','plug','fix','safety','create','email'];
+function yt(q,wid){
+  let s=q;
+  if(S.os!=='win'){const r=s.replace(/\bwindows( 11)?\b/gi,OSN[S.os]);s=(r!==s)?r:(OSQ.indexOf(wid)>=0?s+' on '+OSN[S.os]:s);}
+  return 'https://www.youtube.com/results?search_query='+encodeURIComponent(s+LANGS[S.lang].sfx);
+}
+const dsc=m=>(S.os!=='win'&&m.alt&&m.alt[S.os])||m.d;
+const osSeg=()=>`<div class="seg" id="osSeg">${Object.keys(OSL).map(k=>`<button data-act="os" data-os="${k}" aria-pressed="${S.os===k}">${OSL[k]}</button>`).join('')}</div>`;
+
+const mascot=(cls='')=>`<svg class="mascot ${cls}" viewBox="0 0 100 100" aria-hidden="true">
+<line x1="50" y1="22" x2="50" y2="10" stroke="#12304a" stroke-width="4" stroke-linecap="round"/>
+<circle cx="50" cy="8" r="6" fill="#ffd23f" stroke="#12304a" stroke-width="4"/>
+<rect x="6" y="42" width="10" height="18" rx="4" fill="#ff9bb0" stroke="#12304a" stroke-width="4"/>
+<rect x="84" y="42" width="10" height="18" rx="4" fill="#ff9bb0" stroke="#12304a" stroke-width="4"/>
+<rect x="14" y="22" width="72" height="58" rx="20" fill="#4fe0a0" stroke="#12304a" stroke-width="4"/>
+<rect x="23" y="31" width="54" height="38" rx="13" fill="#12304a"/>
+<g class="blink"><circle cx="39" cy="47" r="5.5" fill="#fff"/><circle cx="61" cy="47" r="5.5" fill="#fff"/></g>
+<path d="M41 57 Q50 65 59 57" fill="none" stroke="#4fe0a0" stroke-width="4" stroke-linecap="round"/>
+<circle cx="30" cy="59" r="3.5" fill="#ff9bb0"/><circle cx="70" cy="59" r="3.5" fill="#ff9bb0"/>
+<rect x="32" y="82" width="36" height="12" rx="6" fill="#ffd23f" stroke="#12304a" stroke-width="4"/>
+</svg>`;
+
+
+const QUIZ={
+laptop:[['What is the best way to turn your laptop off?','Use the Shut down option in the menu','Slam the lid shut','Pull out the charger','Hold down random keys',1],
+ ['Which part moves the pointer when you have no mouse?','The touchpad','The charging port','The power button','The webcam',2],
+ ['What do you need to connect to home Wi-Fi?','The network name and its password','A pen drive','A printer','A second laptop',4],
+ ['What is the little icon with a plug or bolt on the battery for?','It shows the laptop is charging','It makes the sound louder','It opens the internet','It turns off the screen',3]],
+typing:[['Which keys do your left-hand fingers rest on in the home row?','A S D F','Q W E R','Z X C V','1 2 3 4',0],
+ ['Which shortcut copies something?','Ctrl + C','Ctrl + V','Ctrl + Z','Ctrl + P',2],
+ ['What does Ctrl + Z do?','Undoes your last action','Pastes text','Saves the file','Shuts down',2],
+ ['Which key gives you a capital letter?','Shift','Enter','Tab','Backspace',1]],
+files:[['How do you make a new folder?','Right-click an empty space and choose New folder','Press the power button','Close the window','Press Caps Lock',1],
+ ['Which shortcut saves your file?','Ctrl + S','Ctrl + P','Ctrl + Q','Ctrl + N',2],
+ ['You deleted a file by mistake. What can you try first?','Open the Recycle Bin or Trash and restore it','Buy a new laptop','Restart the Wi-Fi','Nothing can be done',4],
+ ['What is a folder for?','Keeping related files together','Charging the laptop','Making the screen brighter','Connecting to the internet',1]],
+plug:[['What should you do before pulling out a pen drive?','Eject it safely first','Shake it','Turn off Wi-Fi','Nothing, just pull it',1],
+ ['Which wireless technology connects headphones without a cable?','Bluetooth','HDMI','Ethernet','USB-A',2],
+ ['Which shortcut opens the print window?','Ctrl + P','Ctrl + T','Ctrl + H','Ctrl + K',4],
+ ['Which port connects a laptop to a TV or monitor with a cable?','HDMI','Headphone jack','Power button','Webcam',0]],
+fix:[['What is the CPU often called?','The brain of the laptop','The battery','The speaker','The keyboard',0],
+ ['Where are your files kept for a long time?','Storage','RAM','The charger','The touchpad',1],
+ ['An app is frozen. What opens on Windows so you can close it?','Task Manager','Paint','Calculator','Notepad',3],
+ ['What is a smart first step for many laptop problems?','Restart the laptop','Ignore it forever','Delete random files','Unplug it during an update',2]],
+web:[['Which of these is a web browser?','Chrome','Paint','Notepad','Calculator',0],
+ ['What is the best way to search?','Use short, clear keywords','Type a long story','Type only one letter','Press random keys',1],
+ ['What do tabs let you do?','Keep several websites open at once','Charge your laptop','Print faster','Turn off Wi-Fi',2],
+ ['A pop-up says you won a free phone. What do you do?','Close it and tell a grown-up','Click it quickly','Type in your address','Download the file',4]],
+email:[['What is an email attachment?','A file sent along with your message','The email address','The subject line','A new keyboard',3],
+ ['A stranger sends an attachment. What do you do?','Do not open it and tell a grown-up','Open it right away','Forward it to friends','Reply with your password',4],
+ ['What is cloud storage like Google Drive?','A place online where your files are saved','A weather app','A type of printer','A shortcut key',5],
+ ['Why make a backup?','So you do not lose files if something breaks','To make the laptop louder','To change the wallpaper','To type faster',7]],
+safety:[['Which password is the strongest?','Purple!Tiger7Moon','123456','password','myname',0],
+ ['Who should get your home address online?','Nobody, unless a grown-up says it is safe','Anyone who asks nicely','Everybody in a game','Anyone who says they are famous',1],
+ ['Which one is a sign of a scam message?','It says you won a prize and must click now','It is a message you were expecting from family','It asks you to wait and ask a grown-up','It is calm and has no links',2],
+ ['Why do we update our laptop?','Updates fix security problems','To make the screen smaller','To delete our files','To turn off the sound',3]],
+office:[['Which program is for writing documents?','Word or Google Docs','Paint','Task Manager','Calculator',0],
+ ['What is a slide?','One page of a presentation','A type of keyboard','A cable','A kind of virus',2],
+ ['Which tool is made for drawing simple pictures?','Paint','Excel','Terminal','Wi-Fi',4],
+ ['What makes a Canva poster easier to start?','Ready-made templates you can change','Typing only code','Printing first','Turning off the screen',5]],
+sheets:[['What is the box where a row and a column meet called?','A cell','A tab','A folder','A slide',0],
+ ['Which formula adds numbers together?','=SUM','=PRINT','=SAVE','=OPEN',2],
+ ['Which formula finds the biggest number?','=MAX','=MIN','=SUM','=AVERAGE',3],
+ ['What does sorting A to Z do?','Puts items in alphabetical order','Deletes the list','Adds the numbers','Prints the page',4]],
+create:[['Which Windows shortcut captures part of your screen?','Windows + Shift + S','Ctrl + S','Alt + F4','Shift + Q',0],
+ ['What does cropping a photo do?','Cuts away the parts you do not want','Makes it louder','Prints it','Saves it online',1],
+ ['What does a video editor let you do?','Join clips, add music and titles','Charge a phone','Clean the keyboard','Create Wi-Fi',3],
+ ['What often comes at the end of a short movie?','Credits','A printer','An email','A folder',5]],
+scratch:[['What is coding?','Giving a computer step-by-step instructions','Typing very fast','Drawing on paper only','Charging a computer',0],
+ ['Which block repeats something again and again?','Repeat','Stop','Hello','Color',2],
+ ['What does an if block do?','Makes a choice when something is true','Turns off Scratch','Deletes the cat','Prints a page',3],
+ ['What is a sprite in Scratch?','A character or object you can program','A keyboard key','A type of cable','A website address',1]],
+html:[['Which language builds the structure of a web page?','HTML','CSS','Python','SQL',2],
+ ['Which language adds colors and style to a page?','CSS','HTML','Wi-Fi','Excel',3],
+ ['Which language makes a button do something when clicked?','JavaScript','Paint','Notepad','PDF',5],
+ ['What does the a tag make in HTML?','A link','A picture','A title','A table',4]],
+python:[['Which command shows text on the screen in Python?','print()','say()','draw()','open()',1],
+ ['What does input() do?','Asks the user to type something','Closes the program','Deletes a file','Prints a picture',2],
+ ['Which keyword repeats code for each item in a range?','for','if','print','import',4],
+ ['Which Python tool draws shapes?','turtle','excel','printer','mail',5]],
+apps:[['What are the two main screens of MIT App Inventor?','Designer and Blocks','Paint and Word','Mail and Drive','Home and Away',1],
+ ['Why sketch your app on paper first?','To plan screens and buttons before building','To save battery','To download faster','To skip testing',5],
+ ['What does the Companion app help you do?','Test your app on your phone','Print your app','Delete your app','Charge your phone',4],
+ ['What is an app?','A program with screens and buttons','A kind of cable','A type of battery','A screen cleaner',0]],
+pro:[['What is Android Studio used for?','Building Android apps','Editing photos','Writing emails','Playing music',0],
+ ['What is Git like?','A save-game system for code','A printer','A web browser','A calculator',4],
+ ['What is a database?','An organized place to store information','A type of keyboard','A video game','A Wi-Fi password',6],
+ ['Which SQL command asks a database for information?','SELECT','DRAW','PRINT','CLOSE',7]],
+hacker:[['What does an ethical hacker do?','Finds weak spots with permission and helps fix them','Breaks into accounts for fun','Steals passwords','Spreads viruses',0],
+ ['When is it okay to test a system?','Only when it is yours or you have permission','Whenever you are curious','If it looks easy','If a stranger asks you to',1],
+ ['What is phishing?','A trick message that tries to steal your information','A fishing game','A fast typing method','A type of Wi-Fi',4],
+ ['Which password is harder to guess?','A long passphrase of random words','123456','Your first name','password',3]],
+ai:[['What is AI?','Software that learns patterns from many examples','A kind of battery','A web cable','A screen',0],
+ ['An AI gives you an answer. What should you do?','Check it on another trusted source','Trust it without thinking','Copy it into your homework','Share your password with it',3],
+ ['How should you use AI for homework?','To understand ideas, then explain them in your own words','To copy the answers','To skip learning','To write everything for you',2],
+ ['Can AI make mistakes?','Yes, so always check important facts','Never','Only on Mondays','Only on old laptops',3]],
+boss:[['What should you do before starting a big project?','Make a plan','Delete everything','Skip it','Wait forever',0],
+ ['What helps most when you are stuck?','Watch a video, then try again','Give up','Close the laptop angrily','Skip the project',1],
+ ['Why is teaching someone good for you?','It helps you understand things even better','It makes you forget','It is a waste of time','It breaks the laptop',3],
+ ['What is a good way to share your project?','Show your family and explain what you learned','Hide it forever','Delete it','Never talk about it',2]]
+};
+let quiz=null,buyArm=null;
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+function initQuiz(i){const w=WORLDS[i];quiz={w:i,msg:'',checked:false,gain:0,items:(QUIZ[w.id]||[]).map(q=>({q:q[0],mi:q[5],pick:-1,opts:shuffle([{t:q[1],ok:true},{t:q[2]},{t:q[3]},{t:q[4]}])}))};}
+
+/* ---------- views ---------- */
+/* Spoken Hindi text. It is only read aloud, never shown on screen. */
+const HI={"laptop-0": "अपने लैपटॉप में ये पाँच चीज़ें ढूँढो: स्क्रीन, कीबोर्ड, टचपैड, चार्जिंग पोर्ट और पावर बटन। हर एक का नाम ज़ोर से बोलो।", "laptop-1": "पावर बटन दबाओ और डेस्कटॉप आने तक रुको। बंद करने के लिए स्टार्ट पर जाओ, फिर पावर, फिर शट डाउन चुनो। ढक्कन ज़ोर से मत बंद करो और बटन को दबाकर मत रखो।", "laptop-2": "टचपैड पर अभ्यास करो: पॉइंटर हिलाना, लेफ्ट क्लिक, राइट क्लिक, और दो उँगलियों से स्क्रॉल करना। तीन विंडो खोलो और बंद करो।", "laptop-3": "चार्जर को सही तरीके से लगाओ। बैटरी का आइकन क्या दिखाता है और कब चार्ज करना चाहिए, यह सीखो।", "laptop-4": "नीचे दाईं तरफ़ वाई-फ़ाई के आइकन पर क्लिक करो, अपना घर का नेटवर्क चुनो, और किसी बड़े के साथ पासवर्ड डालो।", "laptop-5": "वो कीज़ या क्विक सेटिंग्स ढूँढो जिनसे आवाज़ और रोशनी कम या ज़्यादा होती है।", "typing-0": "अपनी उँगलियाँ ए, एस, डी, एफ और जे, के, एल, सेमीकोलन पर रखो। एफ और जे पर छोटे उभार महसूस करो।", "typing-1": "बड़े अक्षरों में अपना पूरा नाम लिखो, नई लाइन के लिए एंटर दबाओ, और गलती सुधारने के लिए बैकस्पेस दबाओ।", "typing-2": "कंट्रोल सी कॉपी करता है, कंट्रोल वी पेस्ट करता है, और कंट्रोल ज़ेड आख़िरी काम वापस करता है। नोटपैड में तीनों आज़माओ।", "typing-3": "किसी बड़े के साथ टाइपिंग डॉट कॉम खोलो और एक लेसन पूरा करो। एक दिन ज़्यादा करने से अच्छा है रोज़ थोड़ा-थोड़ा करना।", "typing-4": "टाइपिंग टेस्ट दो और अपना पिछला स्कोर पार करो। पहले सही टाइप करना ज़रूरी है, स्पीड बाद में।", "typing-5": "बिना कीज़ देखे अपने सबसे अच्छे दिन के बारे में पाँच वाक्य लिखो।", "files-0": "फ़ाइल एक्सप्लोरर खोलो, यानी पीला फ़ोल्डर। उसमें डॉक्यूमेंट्स, डाउनलोड्स और पिक्चर्स ढूँढो।", "files-1": "किसी खाली जगह पर राइट क्लिक करो, न्यू फ़ोल्डर चुनो, और उसमें अपना नाम लिखो।", "files-2": "नोटपैड में एक वाक्य लिखो, कंट्रोल एस दबाओ, उसे नाम दो, और अपने फ़ोल्डर में सेव करो।", "files-3": "अपनी फ़ाइल की एक कॉपी बनाओ, उसे दूसरे फ़ोल्डर में ले जाओ, फिर उसका नया नाम रखो।", "files-4": "एक प्रैक्टिस फ़ाइल डिलीट करो, फिर उसे रीसाइकल बिन से वापस ले आओ।", "files-5": "अपनी पसंद का वॉलपेपर लगाओ और आइकन्स को सलीके से सजाओ।", "plug-0": "अपने लैपटॉप पर यूएसबी ए, यूएसबी सी, एचडीएमआई और हेडफ़ोन पोर्ट ढूँढो। हर पोर्ट को उसकी सही केबल से मिलाओ।", "plug-1": "किसी बड़े के साथ पेन ड्राइव लगाओ, उस पर एक फ़ाइल कॉपी करो, और निकालने से पहले उसे सुरक्षित तरीके से इजेक्ट करो।", "plug-2": "ब्लूटूथ चालू करो, अपने हेडफ़ोन या स्पीकर को पेयरिंग मोड में रखो और उन्हें जोड़ो। आवाज़ चलाकर जाँच करो।", "plug-3": "तार वाले हेडफ़ोन लगाओ या ब्लूटूथ जोड़ो, फिर साउंड सेटिंग्स में सही स्पीकर चुनो।", "plug-4": "किसी बड़े के साथ प्रिंटर जोड़ो और कंट्रोल पी से एक पेज प्रिंट करो। कॉपियों की संख्या चुनकर देखो।", "plug-5": "माउस लगाओ और देखो लैपटॉप कैसे जवाब देता है। पॉइंटर की स्पीड तब तक बदलो जब तक सही न लगे।", "fix-0": "सीपीयू तुम्हारे लैपटॉप का दिमाग़ है। सेटिंग्स, सिस्टम, अबाउट में अपने प्रोसेसर का नाम ढूँढो।", "fix-1": "रैम वो मेज़ है जहाँ लैपटॉप अभी काम करता है। स्टोरेज वो अलमारी है जहाँ चीज़ें रखी जाती हैं। पता करो कि दोनों कितने हैं।", "fix-2": "रीस्टार्ट करने से बहुत सी दिक्कतें ठीक हो जाती हैं। स्लीप, रीस्टार्ट और शट डाउन का फ़र्क सीखो।", "fix-3": "कंट्रोल शिफ़्ट एस्केप दबाकर टास्क मैनेजर खोलो, अटका हुआ ऐप चुनो और एंड टास्क दबाओ।", "fix-4": "पता करो कि कितनी जगह बची है और सबसे ज़्यादा जगह किसमें लगी है।", "fix-5": "किसी बड़े के साथ वो फ़ाइलें हटाओ जिनकी अब ज़रूरत नहीं और बिन खाली करो। जो चीज़ें पहचानते नहीं उन्हें कभी डिलीट मत करो।", "fix-6": "एक्स्ट्रा टैब और ऐप बंद करो, रीस्टार्ट करो और अपडेट जाँचो।", "fix-7": "यह चेकलिस्ट आज़माओ: क्या यह प्लग में है, चालू है, म्यूट तो नहीं, जुड़ा हुआ है, और रीस्टार्ट किया? एक नकली दिक्कत पर अभ्यास करो।", "web-0": "क्रोम या एज जैसे ब्राउज़र इंटरनेट की खिड़की होते हैं। एक ब्राउज़र खोलो और एड्रेस बार ढूँढो।", "web-1": "छोटे और सही कीवर्ड इस्तेमाल करो। पता करो कि जिराफ़ कितना ऊँचा होता है, और दो अलग वेबसाइट देखकर जाँचो।", "web-2": "तीन टैब खोलो, कंट्रोल टैब से उनके बीच बदलो, और अपनी पसंदीदा साइट को बुकमार्क करो।", "web-3": "ताले का आइकन देखो, वेबसाइट का साफ़ नाम देखो, और जाँचो कि बातें दूसरी साइटों से मिलती हैं।", "web-4": "किसी बड़े के साथ कोई मुफ़्त तस्वीर या पीडीएफ़ डाउनलोड करो और डाउनलोड्स में ढूँढो। पॉप-अप विज्ञापन से कभी कुछ डाउनलोड मत करो।", "web-5": "कोई भी विषय चुनो जिसके बारे में तुम जानना चाहती हो, फिर घर में किसी को दो मिनट में समझाओ।", "email-0": "ईमेल इंटरनेट पर भेजी जाने वाली चिट्ठी है। एड्रेस, सब्जेक्ट और अटैचमेंट का मतलब सीखो।", "email-1": "किसी बड़े के साथ सीखने के लिए एक ईमेल एड्रेस बनाओ। समझदारी वाला नाम और मज़बूत पासवर्ड चुनो।", "email-2": "किसी बड़े को साफ़ सब्जेक्ट के साथ एक दोस्ताना ईमेल लिखो और सेंड दबाओ।", "email-3": "अटैचमेंट के तौर पर एक तस्वीर या डॉक्यूमेंट भेजो, और जो मिले उसे खोलो।", "email-4": "साफ़ सब्जेक्ट लिखो, नमस्ते और धन्यवाद कहो, और अनजान लोगों के अटैचमेंट कभी मत खोलो।", "email-5": "किसी बड़े के साथ गूगल ड्राइव खोलो और एक फ़ाइल अपलोड करो। अब लैपटॉप टूट भी जाए तो फ़ाइल ऑनलाइन सुरक्षित है।", "email-6": "परिवार के किसी सदस्य के साथ गूगल डॉक शेयर करो ताकि वो तुम्हारा काम देख सकें।", "email-7": "अपना सबसे ज़रूरी फ़ोल्डर हर हफ़्ते ड्राइव या पेन ड्राइव में कॉपी करो। बैकअप मुसीबत में काम आता है।", "safety-0": "तीन बेतरतीब शब्द, एक नंबर और एक चिह्न मिलाओ, जैसे पर्पल टाइगर सेवन मून। अपना नाम या जन्मदिन कभी पासवर्ड मत बनाओ।", "safety-1": "ऑनलाइन कभी अपना पता, स्कूल, फ़ोन नंबर या पासवर्ड मत बताओ। पहले किसी बड़े से पूछो।", "safety-2": "धोखे वाले संदेश कहते हैं कि तुमने इनाम जीता है या अभी क्लिक करो। तीन चेतावनी वाले संकेत सीखो और किसी बड़े को दिखाओ।", "safety-3": "किसी बड़े से कहो कि सेटिंग्स में विंडोज़ अपडेट खोलें। अपडेट सुरक्षा की कमियाँ ठीक करते हैं।", "safety-4": "किसी बड़े के साथ एक अकाउंट पर टू-स्टेप वेरिफ़िकेशन चालू करो। यह दूसरे ताले जैसा काम करता है।", "safety-5": "गूगल का मुफ़्त गेम इंटरलैंड खेलो और ऑनलाइन सुरक्षित, दयालु और समझदार रहने का अभ्यास करो।", "office-0": "एक छोटी कहानी टाइप करो, फिर उसका शीर्षक बड़ा, मोटा और रंगीन बनाओ।", "office-1": "अपने डॉक्यूमेंट में एक तस्वीर डालो और कोनों के हैंडल से उसका आकार बदलो।", "office-2": "पावरपॉइंट या गूगल स्लाइड्स खोलो और अपने पसंदीदा जानवर पर तीन स्लाइड बनाओ।", "office-3": "एक थीम चुनो, हर स्लाइड पर तस्वीर लगाओ और एक हल्का ट्रांज़िशन आज़माओ।", "office-4": "पेंट खोलो और शेप, फ़िल और ब्रश से अपने सपनों का घर बनाओ।", "office-5": "किसी अपने के लिए जन्मदिन का पोस्टर बनाओ। साइन अप के लिए किसी बड़े से मदद लो।", "sheets-0": "पंक्तियाँ, कॉलम और सेल: गूगल शीट्स या एक्सेल खोलो और सेल ए वन ढूँढो।", "sheets-1": "पाँच दोस्तों की तालिका बनाओ जिसमें उनका पसंदीदा रंग और फल हो। ऊपर की पंक्ति को मोटा करो।", "sheets-2": "पाँच नंबर लिखो और जोड़ने के लिए बराबर सम का इस्तेमाल करो। एक नंबर बदलो और देखो कुल कैसे बदलता है।", "sheets-3": "अपने नंबरों पर एवरेज, मैक्स और मिन आज़माओ।", "sheets-4": "अपनी सूची को ए से ज़ेड तक सजाओ, फिर फ़िल्टर करो ताकि सिर्फ़ एक रंग दिखे।", "sheets-5": "अपने नंबरों या कदमों की तालिका को रंगीन बार चार्ट में बदलो।", "sheets-6": "आने और जाने वाले पैसे लिखो, और ऐसा कुल बनाओ जो अपने आप बदलता रहे।", "create-0": "अपनी स्क्रीन पकड़ने के लिए विंडोज़ प्लस शिफ़्ट प्लस एस दबाओ, फिर उसे किसी डॉक्यूमेंट में पेस्ट करो।", "create-1": "फ़ोटोज़ ऐप में एक फ़ोटो क्रॉप करो, उसे चमकदार बनाओ और फ़िल्टर लगाओ।", "create-2": "स्निपिंग टूल या विंडोज़ प्लस जी से लैपटॉप चलाते हुए अपनी एक छोटी क्लिप रिकॉर्ड करो।", "create-3": "क्लिपचैंप से तीन क्लिप जोड़ो, संगीत और शीर्षक डालो।", "create-4": "क्रिटा या पेंट जैसे मुफ़्त टूल से एक किरदार बनाओ।", "create-5": "अपने दिन की कहानी बनाओ, जिसमें शीर्षक, संगीत और क्रेडिट्स हों।", "scratch-0": "कोडिंग का मतलब है कंप्यूटर को कदम-दर-कदम निर्देश देना। सैंडविच बनाने के कदम लिखो, फिर उन्हें करके दिखाओ।", "scratch-1": "स्क्रैच डॉट एमआईटी डॉट एडू पर जाओ, क्रिएट दबाओ, और क्लिक करने पर बिल्ली को चलाओ।", "scratch-2": "रिपीट ब्लॉक से बिल्ली को नचाओ।", "scratch-3": "इफ और एल्स ब्लॉक से बिल्ली को रंग छूने पर कुछ अलग बुलवाओ।", "scratch-4": "ऐसा खेल बनाओ जिसमें गिरते तारे पकड़ने हों और स्कोर गिना जाए।", "scratch-5": "संगीत, बैकग्राउंड और दो किरदार जोड़ो जो आपस में बात करें।", "html-0": "वेबसाइट किसी दूसरे कंप्यूटर पर रखी फ़ाइलों का समूह होती है। तुम्हारा ब्राउज़र उन्हें माँगकर दिखाता है। यह सफ़र बनाकर दिखाओ।", "html-1": "किसी बड़े के साथ विज़ुअल स्टूडियो कोड इंस्टॉल करो। यह कोड लिखने का मुफ़्त टूल है।", "html-2": "इंडेक्स डॉट एचटीएमएल नाम की फ़ाइल बनाओ जिसमें तुम्हारे बारे में एक हेडिंग और एक पैराग्राफ़ हो। उसे ब्राउज़र में खोलो।", "html-3": "अपने पेज को बैकग्राउंड रंग, बड़े अक्षरों और मज़ेदार फ़ॉन्ट से सजाओ।", "html-4": "अपनी पसंदीदा तस्वीर पेज पर लगाओ और किसी दूसरी वेबसाइट का लिंक जोड़ो।", "html-5": "जावास्क्रिप्ट से ऐसा बटन बनाओ जो क्लिक करने पर पेज का रंग बदल दे।", "html-6": "तीन पेज की साइट बनाओ: होम, मेरे शौक और संपर्क। अपने परिवार को दिखाओ।", "python-0": "किसी बड़े के साथ पायथन डॉट ऑर्ग से पायथन डाउनलोड करो और जाँचो कि वह चलता है।", "python-1": "प्रिंट में हेलो, मेरा नाम लिखो और उसे चलाओ।", "python-2": "इनपुट से नाम पूछो, फिर नमस्ते छापो।", "python-3": "इफ का इस्तेमाल करके जाँचो कि कोई नंबर बड़ा है या छोटा।", "python-4": "फ़ॉर लूप से अपनी पसंदीदा पहाड़े की तालिका छापो।", "python-5": "पायथन के टर्टल से एक तारा और एक रंगीन सर्पिल बनाओ।", "python-6": "ऐसा खेल बनाओ जिसमें कंप्यूटर एक नंबर चुने और तुम उसे अंदाज़े से ढूँढो।", "apps-0": "ऐप स्क्रीन और बटन वाले प्रोग्राम होते हैं। पाँच ऐप लिखो जो तुम इस्तेमाल करती हो और हर एक क्या करता है।", "apps-1": "ऐप इन्वेंटर डॉट एमआईटी डॉट एडू पर जाओ और डिज़ाइनर और ब्लॉक्स स्क्रीन के बारे में सीखो।", "apps-2": "ऐसा ऐप बनाओ जिसमें बटन दबाने पर आवाज़ बजे या संदेश दिखे।", "apps-3": "तीन सवालों वाला क्विज़ ऐप बनाओ जो स्कोर भी गिने।", "apps-4": "किसी बड़े की इजाज़त से एमआईटी एआई टू कंपेनियन ऐप से अपना ऐप फ़ोन पर चलाओ।", "apps-5": "पहले कागज़ पर अपने सपनों का ऐप बनाओ: स्क्रीन, बटन और रंग।", "apps-6": "देखो कि पेशेवर लोग फ़्लटर से ऐप कैसे बनाते हैं। अभी सब कुछ समझना ज़रूरी नहीं है।", "pro-0": "किसी बड़े के साथ एंड्रॉइड स्टूडियो डाउनलोड करो। इससे असली एंड्रॉइड ऐप बनते हैं।", "pro-1": "कोटलिन एंड्रॉइड ऐप की मुख्य भाषा है। एक वेरिएबल बनाओ और उसे छापो।", "pro-2": "हेलो वर्ल्ड ऐप बनाओ और उसे एमुलेटर या अपने फ़ोन पर चलाओ।", "pro-3": "ऐसा बटन बनाओ जो दबाने पर स्क्रीन का लिखा बदल दे।", "pro-4": "गिट कोड के लिए सेव-गेम जैसा है। कमिट, हिस्ट्री और अनडू सीखो।", "pro-5": "किसी बड़े के साथ मुफ़्त गिटहब अकाउंट बनाओ और अपना वेबसाइट प्रोजेक्ट अपलोड करो।", "pro-6": "डेटाबेस बहुत सलीके वाली स्प्रेडशीट जैसा होता है जिसे ऐप इस्तेमाल करते हैं। पाँच किताबों की तालिका की योजना बनाओ।", "pro-7": "किसी मुफ़्त ऑनलाइन एसक्यूएल अभ्यास साइट पर सेलेक्ट से डेटाबेस से सवाल पूछो।", "hacker-0": "एथिकल हैकर बुरे लोगों से पहले कमज़ोर जगहें ढूँढते हैं और उन्हें ठीक करने में मदद करते हैं। यह घर में किसी को समझाओ।", "hacker-1": "एक, इजाज़त लो। दो, सिर्फ़ अपनी चीज़ें आज़माओ। तीन, कभी नुकसान मत पहुँचाओ। चार, दिक्कत की रिपोर्ट करो। इन्हें एक कार्ड पर लिखो।", "hacker-2": "आईपी एड्रेस, राउटर और सर्वर क्या होते हैं, यह सीखो।", "hacker-3": "देखो कि एक दो तीन चार पाँच छह और नाम जैसे पासवर्ड का अंदाज़ा लगाना आसान क्यों है, और लंबे पासफ़्रेज़ मज़बूत क्यों हैं।", "hacker-4": "किसी बड़े के साथ ऑनलाइन धोखे वाले ईमेल के उदाहरण देखो और संकेतों पर गोला लगाओ।", "hacker-5": "विंडोज़ टर्मिनल खोलो और डीआईआर, सीडी और इको जैसे सुरक्षित कमांड इस्तेमाल करो।", "hacker-6": "सीखो कि लिनक्स क्या है और सुरक्षा विशेषज्ञ उसे क्यों पसंद करते हैं।", "hacker-7": "किसी बड़े के साथ सीखने के लिए बने शुरुआती साइबर खेल आज़माओ। कुछ साइटों के लिए तेरह साल से ऊपर की उम्र चाहिए, इसलिए पहले जाँच लो।", "ai-0": "एआई ऐसा सॉफ़्टवेयर है जो ढेर सारे उदाहरणों से पैटर्न सीखता है। तीन जगहें बताओ जहाँ तुमने इसे देखा है।", "ai-1": "किसी एआई सहायक से कोई चीज़ आसान शब्दों में समझाने को कहो, फिर जवाब को दूसरी वेबसाइट पर जाँचो।", "ai-2": "होमवर्क को समझने के लिए एआई का इस्तेमाल करो, नक़ल करने के लिए कभी नहीं। जवाब अपने शब्दों में समझाओ।", "ai-3": "एआई गलत भी हो सकता है। किसी जवाब में एक गलती ढूँढो और उसे ठीक करो।", "boss-0": "चुनो कि तुम वेबसाइट, खेल या ऐप बनाओगी। योजना कागज़ पर लिखो।", "boss-1": "एक हफ़्ते तक इस पर काम करो। जब भी अटको, वीडियो वाला बटन दबाओ।", "boss-2": "अपनी बनाई चीज़ परिवार को दिखाओ और बताओ कि तुमने क्या सीखा।", "boss-3": "किसी एक इंसान को लैपटॉप पर कोई चीज़ करना सिखाओ। सिखाना तुम्हें मास्टर साबित करता है।"};
+const HIALT={"Turn it on and shut it down|mac": "पावर बटन दबाओ और डेस्कटॉप आने तक रुको। बंद करने के लिए एप्पल मेन्यू पर क्लिक करो और शट डाउन चुनो।", "Turn it on and shut it down|chrome": "पावर बटन दबाओ और रुको। बंद करने के लिए नीचे दाईं तरफ़ घड़ी पर क्लिक करो, फिर पावर बटन दबाओ और शट डाउन चुनो।", "Connect to Wi-Fi|mac": "ऊपर दाईं तरफ़ वाई-फ़ाई के आइकन पर क्लिक करो, अपना घर का नेटवर्क चुनो, और किसी बड़े के साथ पासवर्ड डालो।", "Connect to Wi-Fi|chrome": "नीचे दाईं तरफ़ घड़ी पर क्लिक करो, वाई-फ़ाई खोलो, अपना नेटवर्क चुनो और किसी बड़े के साथ पासवर्ड डालो।", "Meet File Explorer|mac": "फ़ाइंडर खोलो, यानी नीला मुस्कुराता चेहरा। उसमें डॉक्यूमेंट्स, डाउनलोड्स और पिक्चर्स ढूँढो।", "Meet File Explorer|chrome": "फ़ाइल्स ऐप खोलो। उसमें माई फ़ाइल्स, डाउनलोड्स और गूगल ड्राइव ढूँढो।", "Make a folder with your name|mac": "फ़ाइंडर में किसी खाली जगह पर राइट क्लिक करो, न्यू फ़ोल्डर चुनो और अपना नाम लिखो।", "Make a folder with your name|chrome": "फ़ाइल्स ऐप में खाली जगह पर राइट क्लिक करो, न्यू फ़ोल्डर चुनो और अपना नाम लिखो।", "Save your first file|mac": "टेक्स्टएडिट में एक वाक्य लिखो, कमांड एस दबाओ, नाम दो और अपने फ़ोल्डर में सेव करो।", "Save your first file|chrome": "गूगल डॉक या टेक्स्ट ऐप में एक वाक्य लिखो, उसे नाम दो और अपने फ़ोल्डर में सेव करो।", "Use the Recycle Bin|mac": "एक प्रैक्टिस फ़ाइल डिलीट करो, फिर डॉक में ट्रैश खोलो और उसे बाहर खींच लाओ।", "Use the Recycle Bin|chrome": "एक प्रैक्टिस फ़ाइल डिलीट करो, फिर फ़ाइल्स ऐप में ट्रैश खोलकर उसे वापस लाओ।", "Learn 3 magic shortcuts|mac": "कमांड सी कॉपी करता है, कमांड वी पेस्ट करता है, और कमांड ज़ेड आख़िरी काम वापस करता है। तीनों को टेक्स्टएडिट में आज़माओ।", "Learn 3 magic shortcuts|chrome": "कंट्रोल सी कॉपी करता है, कंट्रोल वी पेस्ट करता है, और कंट्रोल ज़ेड आख़िरी काम वापस करता है। तीनों को किसी डॉक्यूमेंट में आज़माओ।", "Update your laptop|mac": "किसी बड़े से कहो कि सिस्टम सेटिंग्स, जनरल, सॉफ़्टवेयर अपडेट खोलें। अपडेट सुरक्षा की कमियाँ ठीक करते हैं।", "Update your laptop|chrome": "किसी बड़े से कहो कि सेटिंग्स, अबाउट क्रोमओएस में अपडेट जाँचें। अपडेट सुरक्षा की कमियाँ ठीक करते हैं।", "Draw in Paint|mac": "क्रिटा जैसा कोई मुफ़्त ड्रॉइंग ऐप खोलो और शेप, फ़िल और ब्रश से अपने सपनों का घर बनाओ।", "Draw in Paint|chrome": "गूगल ड्रॉइंग्स खोलो और शेप और रंगों से अपने सपनों का घर बनाओ।", "Take a screenshot|mac": "स्क्रीन का हिस्सा पकड़ने के लिए कमांड शिफ़्ट चार दबाओ, फिर तस्वीर खोलो।", "Take a screenshot|chrome": "स्क्रीन पकड़ने के लिए कंट्रोल शिफ़्ट और शो विंडोज़ की दबाओ, फिर तस्वीर खोलो।", "Record your screen|mac": "कमांड शिफ़्ट पाँच दबाओ और रिकॉर्ड स्क्रीन चुनकर छोटी क्लिप बनाओ।", "Record your screen|chrome": "क्विक सेटिंग्स खोलो, स्क्रीन कैप्चर चुनो, फिर रिकॉर्ड स्क्रीन।", "Make a 30-second video|mac": "आईमूवी से तीन क्लिप जोड़ो, संगीत और शीर्षक डालो।", "Make a 30-second video|chrome": "ब्राउज़र में कोई मुफ़्त वीडियो एडिटर इस्तेमाल करके तीन क्लिप जोड़ो और संगीत डालो।", "Try the terminal|mac": "टर्मिनल खोलो और एल एस, सी डी और इको जैसे सुरक्षित कमांड इस्तेमाल करो।", "Try the terminal|chrome": "किसी बड़े से कहो कि सेटिंग्स में लिनक्स चालू करें, या किसी मुफ़्त ऑनलाइन टर्मिनल पर अभ्यास करो।", "Use a pen drive|mac": "पेन ड्राइव लगाओ, उस पर एक फ़ाइल कॉपी करो, फिर निकालने से पहले फ़ाइंडर में इजेक्ट आइकन दबाओ।", "Use a pen drive|chrome": "पेन ड्राइव लगाओ, फ़ाइल्स ऐप में एक फ़ाइल कॉपी करो, फिर निकालने से पहले इजेक्ट आइकन दबाओ।", "Connect Bluetooth|mac": "सिस्टम सेटिंग्स में ब्लूटूथ खोलो, अपने हेडफ़ोन को पेयरिंग मोड में रखो और कनेक्ट दबाओ।", "Connect Bluetooth|chrome": "नीचे दाईं तरफ़ घड़ी पर क्लिक करो, ब्लूटूथ खोलो और अपने हेडफ़ोन जोड़ो।", "Print a page|mac": "किसी बड़े के साथ प्रिंटर जोड़ो और कमांड पी से एक पेज प्रिंट करो।", "Print a page|chrome": "किसी बड़े के साथ प्रिंटर जोड़ो और कंट्रोल पी से एक पेज प्रिंट करो।", "Meet the brain: CPU|mac": "सीपीयू तुम्हारे लैपटॉप का दिमाग़ है। एप्पल मेन्यू में अबाउट दिस मैक पर क्लिक करके अपना देखो।", "Meet the brain: CPU|chrome": "सीपीयू तुम्हारे लैपटॉप का दिमाग़ है। सेटिंग्स में अबाउट क्रोमओएस खोलकर अपने डिवाइस की जानकारी देखो।", "Close a frozen app|mac": "कमांड ऑप्शन एस्केप दबाकर फ़ोर्स क्विट खोलो, अटका हुआ ऐप चुनो और फ़ोर्स क्विट दबाओ।", "Close a frozen app|chrome": "सर्च और एस्केप दबाकर टास्क मैनेजर खोलो, अटका हुआ ऐप चुनो और एंड प्रोसेस दबाओ।", "Check your storage space|mac": "एप्पल मेन्यू से सिस्टम सेटिंग्स, जनरल, स्टोरेज खोलो।", "Check your storage space|chrome": "फ़ाइल्स ऐप खोलकर स्टोरेज बार देखो, या सेटिंग्स, डिवाइस, स्टोरेज मैनेजमेंट में जाओ।", "Sleep, restart or shut down?|mac": "एप्पल मेन्यू खोलो और स्लीप, रीस्टार्ट और शट डाउन देखो। रीस्टार्ट करने से बहुत सी दिक्कतें ठीक हो जाती हैं।", "Sleep, restart or shut down?|chrome": "नीचे दाईं तरफ़ घड़ी पर क्लिक करके स्लीप और शट डाउन ढूँढो। रीस्टार्ट करने से बहुत सी दिक्कतें ठीक हो जाती हैं।"};
+let speakingId=null,speakFail=null,failInfo='',speakTimer=null;
+try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{};}catch(e){}
+function hindiFor(m){if(S.os!=='win'&&m.alt&&m.alt[S.os]){const k=m.t+'|'+S.os;if(HIALT[k])return HIALT[k];}return HI[m.id]||'';}
+function speakStop(){speakingId=null;clearTimeout(speakTimer);try{speechSynthesis.cancel();}catch(e){}}
+function speak(id){
+  const m=allM().find(x=>x.id===id);if(!m)return;
+  if(speakingId===id){speakStop();render();return;}
+  const text=hindiFor(m);if(!text)return;
+  if(!('speechSynthesis' in window)){speakFail=id;failInfo='This browser has no speech feature.';render();return;}
+  try{
+    clearTimeout(speakTimer);speechSynthesis.cancel();try{speechSynthesis.resume();}catch(e){}
+    const u=new SpeechSynthesisUtterance(text);u.lang='hi-IN';u.rate=0.9;
+    const vs=speechSynthesis.getVoices();const v=vs.find(v=>/^hi/i.test(v.lang));if(v)u.voice=v;
+    const info='Voices found: '+vs.length+'. Hindi voice: '+(v?v.name:'none')+'.';
+    let started=false;speakFail=null;failInfo='';
+    if(vs.length>0&&!v){speakingId=null;speakFail=id;failInfo=info;render();return;}
+    u.onstart=()=>{started=true;};
+    u.onend=()=>{if(speakingId===id){speakingId=null;clearTimeout(speakTimer);render();}};
+    u.onerror=()=>{if(speakingId===id){speakingId=null;clearTimeout(speakTimer);speakFail=id;failInfo=info;render();toast('Hindi voice could not play');}};
+    speakingId=id;speechSynthesis.speak(u);render();
+    speakTimer=setTimeout(()=>{if(speakingId===id&&!started){speakingId=null;try{speechSynthesis.cancel();}catch(e){}speakFail=id;failInfo=info;render();toast('Hindi voice did not start');}},3000);
+  }catch(e){speakingId=null;speakFail=id;failInfo='The voice crashed: '+e;render();}
+}
+function hiParts(t){
+  const sent=t.split('।').map(x=>x.trim()).filter(Boolean).map(x=>x+'।'),out=[];let cur='';
+  sent.forEach(x=>{if((cur+' '+x).trim().length>170&&cur){out.push(cur.trim());cur=x;}else cur=(cur+' '+x).trim();});
+  if(cur)out.push(cur.trim());return out;
+}
+function listenBtn(m){
+  const on=speakingId===m.id;
+  let fb='';
+  if(speakFail===m.id){
+    const parts=hiParts(hindiFor(m));
+    fb=parts.map((p,i)=>`<a class="btn yt small" href="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=hi&q=${encodeURIComponent(p)}" target="_blank" rel="noopener">▶ Play voice${parts.length>1?' '+(i+1)+' of '+parts.length:''}</a>`).join('')
+      +`<span style="font-size:.8rem;flex-basis:100%">This device cannot speak Hindi inside the app, so the voice opens in a small player tab. Come back here when it ends.</span>`;
+  }
+  return `<button class="btn plain small" data-act="speak" data-id="${m.id}" aria-pressed="${on}">${on?'■ Stop':'▶ Listen in Hindi'}</button>${fb}`;
+}
+
+function topBar(){
+  const x=lvlXp(),li=lvlIdx(x),into=li>=TITLES.length-1?xpl():x-li*xpl(),pct=Math.min(100,Math.round(into/xpl()*100));
+  return `<header class="top"><div class="wrap">${mascot()}<div class="who"><div class="hi">Hi, ${esc(S.name)}!</div><div class="lvl">Level ${li+1} · ${TITLES[li]}</div></div><div class="xpchip">${bal()} XP</div></div><div class="xpbar" aria-hidden="true"><span style="width:${pct}%"></span></div></header>`;
+}
+function nav(){
+  const t=(v,ic,l)=>`<button data-act="go" data-view="${v}" ${(view===v||(v==='home'&&(view==='world'||view==='quiz')))?'aria-current="page"':''}><span aria-hidden="true">${ic}</span>${l}</button>`;
+  return `<nav class="tabs" aria-label="Main"><div class="wrap">${t('home','🗺️','Quest')}${t('shop','🎟️','Shop')}${t('stuck','🎥','Stuck?')}${t('badges','🏅','Badges')}</div></nav>`;
+}
+function nextMission(){
+  for(let wi=0;wi<WORLDS.length;wi++){const m=WORLDS[wi].m.find(m=>!S.done[m.id]);if(m)return {w:WORLDS[wi],wi,m};}
+  return null;
+}
+function vWelcome(){
+  return `<main class="welcome"><div class="wrap"><div class="card sun">${mascot('wave')}<p class="eyebrow">A birthday gift from Adnan</p><h1>Happy Birthday!</h1><p>I am Byte. I will help you become a laptop master, one fun mission at a time.</p><label for="nameIn" style="font-family:var(--f-display);font-weight:800">What is your name?</label><input id="nameIn" class="field" type="text" maxlength="20" autocomplete="off" placeholder="Type your name"><p class="eyebrow" style="margin:4px 0 0">My laptop is a</p><div style="width:100%">${osSeg()}</div><div class="hint" id="hint"></div><button class="btn go" data-act="start">Start my quest</button></div></div></main>`;
+}
+function vHome(){
+  const nm=nextMission(),x=doneN();
+  const bday=!S.bday?`<section class="card sun"><p class="eyebrow">Happy Birthday, ${esc(S.name)}!</p><h2>Your gift is a quest</h2><p>Finish missions, earn XP and level up from Laptop Newbie to Laptop Master. Stuck anywhere? One tap opens a video that shows you how.</p><p>With love, Adnan</p><div class="row"><button class="btn plain" data-act="bday">Thank you!</button></div></section>`:'';
+  const today=nm?`<section class="card mint"><p class="eyebrow">Today's mission · ${esc(nm.w.title)}</p><h2>${esc(nm.m.t)}</h2><p>${esc(dsc(nm.m))}</p><div class="row"><button class="btn go" data-act="start-m" data-w="${nm.wi}" data-id="${nm.m.id}">Open mission</button><a class="btn yt" href="${yt(nm.m.q,nm.w.id)}" target="_blank" rel="noopener">Stuck? Watch a video</a>${listenBtn(nm.m)}</div></section>`
+   :`<section class="card sun"><h2>You did it, ${esc(S.name)}!</h2><p>Every mission is complete. You are a Laptop Master!</p></section>`;
+  const worlds=WORLDS.map((w,wi)=>{const d=wDone(w),n=w.m.length,full=d===n;
+    return `<button class="world" data-act="world" data-w="${wi}"><span class="sticker" style="background:${w.color}" aria-hidden="true">${w.icon}<b>${wi+1}</b></span><span class="winfo"><span class="wtitle">${esc(w.title)}</span><div class="wmeta">${full?'World complete! Badge earned':d+' of '+n+' missions'}</div><div class="bar"><span style="width:${Math.round(d/n*100)}%"></span></div></span><span class="chev" aria-hidden="true">›</span></button>`}).join('');
+  return `<main><div class="wrap">${bday}${today}<h2 class="sect">Your quest map · ${x} of ${total()} done</h2>${worlds}</div></main>`;
+}
+function vWorld(){
+  const w=WORLDS[curW],d=wDone(w);
+  const ms=w.m.map(m=>{const dn=!!S.done[m.id],op=openId===m.id;
+    return `<div class="mission ${dn?'done':''} ${op?'open':''}" id="m-${m.id}"><div class="mhead"><button class="check" role="checkbox" aria-checked="${dn}" aria-label="Mark ${esc(m.t)} as done" data-act="toggle" data-id="${m.id}"></button><button class="mtitle" aria-expanded="${op}" data-act="open" data-id="${m.id}">${esc(m.t)}</button><span class="xp">+${XP_PER}</span></div><div class="mbody"><p>${esc(dsc(m))}</p><div class="row"><a class="btn yt small" href="${yt(m.q,w.id)}" target="_blank" rel="noopener">Stuck? Watch a video</a>${listenBtn(m)}<button class="btn go small" data-act="toggle" data-id="${m.id}">${dn?'Undo':'I did it!'}</button></div></div></div>`}).join('');
+  const note=w.note?`<section class="card sun"><p class="eyebrow">Important rule</p><p>${esc(w.note)}</p></section>`:'';
+  return `<main><div class="wrap"><button class="btn plain small back" data-act="go" data-view="home">‹ Quest map</button><section class="card whero" style="background:${w.color}"><span class="sticker" style="background:#fff" aria-hidden="true">${w.icon}</span><div><p class="eyebrow">World ${curW+1} · ${d} of ${w.m.length} done</p><h2 style="margin:0">${esc(w.title)}</h2><p>${esc(w.blurb)}</p></div></section>${note}${ms}${testCard(w)}<a class="btn yt" href="${yt(w.title+' for beginners',w.id)}" target="_blank" rel="noopener">Search videos for this world</a></div></main>`;
+}
+function vStuck(){
+  const base=stuckQ.trim()||'laptop basics for beginners';
+  const chips=FIXES.map(f=>`<a class="chip" href="${yt(f[1],'fix')}" target="_blank" rel="noopener">${esc(f[0])}</a>`).join('');
+  const seg=Object.keys(LANGS).map(k=>`<button data-act="lang" data-lang="${k}" aria-pressed="${S.lang===k}">${LANGS[k].label}</button>`).join('');
+  return `<main><div class="wrap"><section class="card sun" style="display:flex;gap:12px;align-items:center">${mascot()}<div><h2 style="margin:0">Stuck? No worries!</h2><p>Everybody gets stuck, even experts. Let's find a video.</p></div></section>
+<section class="card"><label for="sq" class="eyebrow">What is going wrong?</label><input id="sq" class="field" type="text" autocomplete="off" placeholder="Example: no sound" value="${esc(stuckQ)}"><div class="row"><a id="goSearch" class="btn yt" href="${yt(base+' tutorial','fix')}" target="_blank" rel="noopener">Find a video on YouTube</a></div></section>
+<section class="card"><p class="eyebrow">My laptop is a</p>${osSeg()}</section>
+<section class="card"><p class="eyebrow">Video language</p><div class="seg">${seg}</div></section>
+<section class="card"><p class="eyebrow">Common problems</p><div class="chips">${chips}</div></section>
+<section class="card mint"><p class="eyebrow">Still stuck?</p><p>Try the video once more, take a short break, then ask a grown-up. Asking for help is a super power.</p><p>Grown-ups: turn on Restricted Mode in YouTube so search results stay kid friendly.</p></section></div></main>`;
+}
+function vBadges(){
+  const x=doneN(),n=total();
+  const bs=WORLDS.map(w=>{const got=wDone(w)===w.m.length;return `<div class="badge ${got?'':'locked'}"><span class="sticker" style="background:${w.color}" aria-hidden="true">${w.icon}</span><span>${esc(w.title)}</span></div>`}).join('');
+  const miles=[[1,'First step','Finish 1 mission'],[10,'Ten down','Finish 10 missions'],[Math.ceil(n/2),'Halfway hero','Finish half of all missions'],[n,'Laptop Master','Finish every mission']]
+    .map(a=>`<div class="mile ${x>=a[0]?'got':''}"><i aria-hidden="true">${x>=a[0]?'★':''}</i><div><b>${a[1]}</b><div style="font-size:.85rem">${a[2]}</div></div></div>`).join('');
+  return `<main><div class="wrap"><section class="card"><div class="stats"><div class="stat"><b>${x}/${n}</b><span>missions</span></div><div class="stat"><b>${xp()}</b><span>XP earned</span></div><div class="stat"><b>${WORLDS.filter(w=>wDone(w)===w.m.length).length}/${WORLDS.length}</b><span>worlds</span></div></div></section>
+<section class="card"><h2>World badges</h2><div class="badges" style="margin-top:12px">${bs}</div></section>
+${testsCard()}
+<section class="card"><h2>Milestones</h2><div style="margin-top:8px">${miles}</div></section>
+<section class="card"><p class="eyebrow">My profile</p><label for="nameEdit" style="display:block;margin-bottom:6px">My name</label><input id="nameEdit" class="field" type="text" maxlength="20" value="${esc(S.name)}"><div class="row"><button class="btn go small" data-act="rename">Save name</button><button class="btn plain small" data-act="reset">${resetArm?'Tap again to erase everything':'Start over'}</button></div></section></div></main>`;
+}
+
+function testCard(w){
+  const t=S.tests[w.id];
+  const txt=t?`Best score: ${t.best} of 4${t.best>=TEST_PASS?' · Passed':' · Keep practicing'}`:'Pass with 3 out of 4 and earn +'+TEST_BONUS+' bonus XP.';
+  return `<section class="card mint"><p class="eyebrow">World test</p><h2>Show what you know</h2><p>${txt}</p><div class="row"><button class="btn go" data-act="test" data-w="${WORLDS.indexOf(w)}">${t?'Try again':'Take the test'}</button></div></section>`;
+}
+function vQuiz(){
+  const w=WORLDS[quiz.w],n=quiz.items.length;
+  const items=quiz.items.map((it,qi)=>{
+    const opts=it.opts.map((o,oi)=>{
+      let cls='opt';if(quiz.checked){if(o.ok)cls+=' right';else if(it.pick===oi)cls+=' wrong';}
+      return `<button class="${cls}" data-act="pick" data-q="${qi}" data-o="${oi}" aria-pressed="${it.pick===oi}" ${quiz.checked?'disabled':''}>${esc(o.t)}</button>`}).join('');
+    let help='';
+    if(quiz.checked&&!it.opts[it.pick].ok){const m=w.m[it.mi];
+      help=`<p style="margin-top:10px"><b>Let's practice this one.</b> Review the mission "${esc(m.t)}" and watch a video.</p><div class="row"><button class="btn go small" data-act="start-m" data-w="${quiz.w}" data-id="${m.id}">Review mission</button><a class="btn yt small" href="${yt(m.q,w.id)}" target="_blank" rel="noopener">Watch a video</a></div>`;}
+    return `<section class="card"><p class="eyebrow">Question ${qi+1} of ${n}</p><p class="qn">${esc(it.q)}</p><div class="opts">${opts}</div>${help}</section>`}).join('');
+  let foot;
+  if(quiz.checked){
+    const sc=quiz.items.filter(it=>it.opts[it.pick].ok).length,pass=sc>=TEST_PASS;
+    foot=`<section class="card ${pass?'sun':'mint'}"><h2>${sc} out of ${n}</h2><p>${pass?'You passed! Great work.'+(quiz.gain?' Bonus: +'+quiz.gain+' XP.':''):'Almost there. Use the review buttons above, then try again.'}</p><div class="row"><button class="btn go" data-act="test" data-w="${quiz.w}">Try again</button><button class="btn plain" data-act="world" data-w="${quiz.w}">Back to world</button></div></section>`;
+  }else{
+    foot=`<div class="hint" style="text-align:center">${esc(quiz.msg)}</div><button class="btn go" data-act="check">Check my answers</button>`;
+  }
+  return `<main><div class="wrap"><button class="btn plain small back" data-act="world" data-w="${quiz.w}">‹ ${esc(w.title)}</button><section class="card whero" style="background:${w.color}"><span class="sticker" style="background:#fff" aria-hidden="true">${w.icon}</span><div><p class="eyebrow">World test</p><h2 style="margin:0">${esc(w.title)}</h2></div></section>${items}${foot}</div></main>`;
+}
+function vShop(){
+  const b=bal();
+  const items=SHOP.map(it=>{
+    const got=S.bought&&S.bought[it.id];
+    if(got){return `<section class="card mint"><p class="eyebrow">Unlocked</p><h2>${it.icon} ${esc(it.title)}</h2><p>${esc(it.desc)}</p><div class="ticket"><b>Class ticket for ${esc(S.name)}</b><br>Unlocked on ${new Date(got).toLocaleDateString()}<br>Show this ticket to ${TEACHER} to book your class.</div><div class="row"><a class="btn yt small" href="${yt(it.q,'create')}" target="_blank" rel="noopener">Stuck? Watch a video</a></div></section>`;}
+    const can=b>=it.cost,arm=buyArm===it.id,pct=Math.min(100,Math.round(b/it.cost*100));
+    return `<section class="card"><h2>${it.icon} ${esc(it.title)}</h2><p>${esc(it.desc)}</p><div class="bar"><span style="width:${pct}%"></span></div><p style="font-size:.9rem;margin-top:6px">${can?'You have enough XP!':'Need '+(it.cost-b)+' more XP'}</p><div class="row"><button class="btn ${can?'go':'plain'}" data-act="buy" data-id="${it.id}" ${can?'':'disabled style="opacity:.5"'}>${arm?'Tap again to spend '+it.cost+' XP':'Unlock for '+it.cost+' XP'}</button><a class="btn yt small" href="${yt(it.q,'create')}" target="_blank" rel="noopener">Watch free videos</a></div></section>`}).join('');
+  return `<main><div class="wrap"><section class="card sun" style="text-align:center"><p class="eyebrow">My XP to spend</p><div class="big">${b}</div><p style="margin-top:8px">Earn 10 XP for each mission and +${TEST_BONUS} XP for each world test you pass.</p></section><h2 class="sect">Photoshop classes</h2>${items}</div></main>`;
+}
+function testsCard(){
+  const rows=WORLDS.filter(w=>S.tests[w.id]).map(w=>{const t=S.tests[w.id],ok=t.best>=TEST_PASS;
+    return `<div class="mile ${ok?'got':''}"><i aria-hidden="true">${ok?'★':'!'}</i><div style="flex:1"><b>${esc(w.title)}</b><div style="font-size:.85rem">Best ${t.best} of 4 · ${ok?'Passed':'Needs practice'}</div></div>${ok?'':`<button class="btn small go" data-act="test" data-w="${WORLDS.indexOf(w)}">Retry</button>`}</div>`}).join('');
+  return `<section class="card"><h2>My test scores</h2><div style="margin-top:8px">${rows||'<p>No tests yet. Open any world and take its test.</p>'}</div></section>`;
+}
+
+function render(){
+  const app=document.getElementById('app');
+  if(!S.name){app.innerHTML=vWelcome();return;}
+  const body=view==='world'?vWorld():view==='quiz'&&quiz?vQuiz():view==='shop'?vShop():view==='stuck'?vStuck():view==='badges'?vBadges():vHome();
+  app.innerHTML=topBar()+body+nav();
+}
+
+/* ---------- feedback ---------- */
+let tt;
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2400);}
+function confetti(n){
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  const c=document.getElementById('confetti'),g=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;
+  const cols=['#ffd23f','#ff6f61','#4fe0a0','#5ac8fa','#b794f6','#ff9bb0'];
+  const ps=Array.from({length:n},()=>({x:innerWidth/2,y:innerHeight*.6,vx:(Math.random()-.5)*14,vy:-Math.random()*14-4,s:6+Math.random()*7,r:Math.random()*6,c:cols[Math.floor(Math.random()*cols.length)]}));
+  let f=0;(function step(){g.clearRect(0,0,c.width,c.height);ps.forEach(p=>{p.vy+=.45;p.x+=p.vx;p.y+=p.vy;p.r+=.2;g.save();g.translate(p.x,p.y);g.rotate(p.r);g.fillStyle=p.c;g.fillRect(-p.s/2,-p.s/2,p.s,p.s*.6);g.restore();});if(++f<110)requestAnimationFrame(step);else g.clearRect(0,0,c.width,c.height);})();
+}
+
+/* ---------- routing ---------- */
+function fromHash(){
+  const h=(location.hash||'').slice(1);
+  if(h.indexOf('world-')===0){const i=+h.slice(6);if(WORLDS[i]){view='world';curW=i;return;}}
+  if(h.indexOf('test-')===0){const i=+h.slice(5);if(WORLDS[i]){view='quiz';curW=i;if(!quiz||quiz.w!==i)initQuiz(i);return;}}
+  view=(h==='stuck'||h==='badges'||h==='shop')?h:'home';
+}
+function go(v,i){
+  speakStop();view=v;if(v==='world'||v==='quiz')curW=i;if(v==='quiz')initQuiz(i);resetArm=false;buyArm=null;
+  try{location.hash=v==='world'?'world-'+i:v==='quiz'?'test-'+i:v==='home'?'quest':v;}catch(e){}
+  render();scrollTo(0,0);
+}
+addEventListener('hashchange',()=>{const p=view+':'+curW;fromHash();if(p!==view+':'+curW){render();scrollTo(0,0);}});
+
+/* ---------- actions ---------- */
+function toggle(id){
+  const wasLvl=lvlIdx(lvlXp());
+  const w=WORLDS.find(w=>w.m.some(m=>m.id===id));
+  if(S.done[id]){if(bal()<XP_PER){toast('You already spent that XP');return;}delete S.done[id];save();render();return;}
+  S.done[id]=true;save();render();
+  const nowLvl=lvlIdx(lvlXp());
+  if(doneN()===total()){confetti(220);toast('You finished everything! Laptop Master!');}
+  else if(wDone(w)===w.m.length){confetti(180);toast('World complete! New badge: '+w.title);}
+  else if(nowLvl>wasLvl){confetti(140);toast('Level up! You are a '+TITLES[nowLvl]);}
+  else{confetti(50);toast('+'+XP_PER+' XP. Great job!');}
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');if(!t)return;
+  const a=t.dataset.act;
+  if(a==='go')go(t.dataset.view);
+  else if(a==='world'){openId=null;go('world',+t.dataset.w);}
+  else if(a==='open'){openId=openId===t.dataset.id?null:t.dataset.id;render();}
+  else if(a==='toggle')toggle(t.dataset.id);
+  else if(a==='bday'){S.bday=true;save();render();}
+  else if(a==='os'){S.os=t.dataset.os;save();if(S.name)render();else document.querySelectorAll('#osSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.os===S.os)));}
+  else if(a==='test'){go('quiz',+t.dataset.w);}
+  else if(a==='pick'){if(quiz&&!quiz.checked){quiz.items[+t.dataset.q].pick=+t.dataset.o;quiz.msg='';render();}}
+  else if(a==='check'){
+    if(quiz.items.some(it=>it.pick<0)){quiz.msg='Answer every question first.';render();return;}
+    const w=WORLDS[quiz.w],sc=quiz.items.filter(it=>it.opts[it.pick].ok).length,prev=S.tests[w.id]||{best:0,bonus:false};
+    let gain=0;if(sc>=TEST_PASS&&!prev.bonus){gain=TEST_BONUS;S.bonus=(S.bonus||0)+gain;}
+    S.tests[w.id]={best:Math.max(prev.best,sc),bonus:!!prev.bonus||gain>0};save();
+    quiz.checked=true;quiz.gain=gain;render();scrollTo(0,0);if(sc>=TEST_PASS){confetti(sc===quiz.items.length?200:120);}
+  }
+  else if(a==='buy'){
+    const it=SHOP.find(x=>x.id===t.dataset.id);if(!it||S.bought[it.id])return;
+    if(bal()<it.cost)return;
+    if(buyArm!==it.id){buyArm=it.id;render();return;}
+    S.spent=(S.spent||0)+it.cost;S.bought[it.id]=Date.now();buyArm=null;save();render();confetti(180);toast('Class unlocked! Show your ticket to '+TEACHER);
+  }
+  else if(a==='speak'){speak(t.dataset.id);}
+  else if(a==='lang'){S.lang=t.dataset.lang;save();render();}
+  else if(a==='start-m'){openId=t.dataset.id;go('world',+t.dataset.w);const el=document.getElementById('m-'+openId);if(el)el.scrollIntoView({block:'center'});}
+  else if(a==='start'){const v=document.getElementById('nameIn').value.trim();if(!v){document.getElementById('hint').textContent='Please type your name first.';return;}S.name=v;save();view='home';render();confetti(160);}
+  else if(a==='rename'){const v=document.getElementById('nameEdit').value.trim();if(v){S.name=v;save();render();toast('Name saved');}}
+  else if(a==='reset'){if(!resetArm){resetArm=true;render();}else{S={name:S.name,done:{},lang:S.lang,bday:S.bday,os:S.os,tests:{},bonus:0,spent:0,bought:{}};save();resetArm=false;render();toast('Fresh start!');}}
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='sq'){stuckQ=e.target.value;const a=document.getElementById('goSearch');if(a)a.href=yt((stuckQ.trim()||'laptop basics for beginners')+' tutorial','fix');}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='nameIn')document.querySelector('[data-act="start"]').click();});
+
+fromHash();render();
+</script>
+</body>
+</html>
